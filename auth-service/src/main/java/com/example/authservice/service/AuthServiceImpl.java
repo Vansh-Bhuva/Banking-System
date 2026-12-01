@@ -25,8 +25,7 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-
-
+    private final PasswordService passwordService;
 
     @Override
     public AuthResponse login(LoginRequest request) {
@@ -42,7 +41,10 @@ public class AuthServiceImpl implements AuthService {
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             int attempts = (user.getFailedLoginAttempts() == null ? 0 : user.getFailedLoginAttempts()) + 1;
-            if (attempts >= 5) { user.setLockedUntil(now.plusMinutes(15)); attempts = 0; }
+            if (attempts >= 5) {
+                user.setLockedUntil(now.plusMinutes(15));
+                attempts = 0;
+            }
             user.setFailedLoginAttempts(attempts);
             userRepository.save(user);
             throw new InvalidCredentialsException("Invalid email or password");
@@ -68,19 +70,25 @@ public class AuthServiceImpl implements AuthService {
         } catch (Exception e) {
             throw new InvalidCredentialsException("Session expired. Please log in again.");
         }
-        User user = userRepository.findById(claims.get("userId", Long.class))
+
+        User user = userRepository.findById(((Number) claims.get("userId")).longValue())
                 .orElseThrow(() -> new InvalidCredentialsException("Session expired. Please log in again."));
 
-        if (!Boolean.TRUE.equals(user.getPasswordChangeRequired())
-                || !passwordEncoder.matches(req.getCurrentPassword(), user.getPassword()))
-            throw new InvalidCredentialsException("Invalid password");
-        if (passwordEncoder.matches(req.getNewPassword(), user.getPassword()))
-            throw new IllegalArgumentException("New password must be different from the temporary password");
+        // Re-check state that may have changed since login (the token lives up to 10 minutes)
+        if (Boolean.TRUE.equals(user.getBlocked()))
+            throw new InvalidCredentialsException("Your account is blocked. Please contact the bank.");
 
-        user.setPassword(passwordEncoder.encode(req.getNewPassword()));
-        user.setPasswordChangeRequired(false);
-        user.setTempPasswordExpiresAt(null);
-        userRepository.save(user);
+        if (!Boolean.TRUE.equals(user.getPasswordChangeRequired()))
+            throw new InvalidCredentialsException("Session expired. Please log in again.");
+
+        if (user.getTempPasswordExpiresAt() != null
+                && user.getTempPasswordExpiresAt().isBefore(LocalDateTime.now()))
+            throw new InvalidCredentialsException("Temporary password expired. Please contact the bank.");
+
+        if (!passwordEncoder.matches(req.getCurrentPassword(), user.getPassword()))
+            throw new InvalidCredentialsException("Temporary password is incorrect");
+
+        passwordService.applyNewPassword(user, req.getNewPassword());
         return response(user, jwtService.generateToken(user), "FULL");
     }
 

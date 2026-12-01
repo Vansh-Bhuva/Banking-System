@@ -36,10 +36,12 @@ public class SecurityConfig {
                                 "/api/auth/account-requests",
                                 "/api/auth/account-requests/verify-email",
                                 "/api/auth/login",
-                                "/api/auth/password/change",   // protected by the pre-auth token, checked in the service
+                                "/api/auth/password/change",   // first login with a temp password (pre-auth token)
+                                "/api/auth/password/otp",      // forgot + change password, step 1
+                                "/api/auth/password/reset",    // forgot + change password, step 2
                                 "/api/auth/internal/**"
                         ).permitAll()
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")   // defence in depth beyond the gateway
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")   // defense in depth beyond the gateway
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(
