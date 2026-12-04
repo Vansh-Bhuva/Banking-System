@@ -4,7 +4,6 @@ import com.banking.frauddetectionservice.model.FraudAlert;
 import com.banking.frauddetectionservice.service.AdminFraudService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -28,20 +27,16 @@ public class AdminFraudController {
     @PutMapping("/{id}/dismiss")
     public ResponseEntity<FraudAlert> dismiss(
             @PathVariable String id,
-            @RequestParam(required = false, defaultValue = "") String notes) {
-        return ResponseEntity.ok(service.dismiss(id, currentEmail(), notes));
+            @RequestParam(required = false, defaultValue = "") String notes,
+            @RequestHeader(value = "X-Admin-Email", defaultValue = "unknown") String admin) {
+        return ResponseEntity.ok(service.dismiss(id, admin, notes));
     }
 
     @PutMapping("/{id}/action")
     public ResponseEntity<FraudAlert> action(
             @PathVariable String id,
-            @RequestParam(required = false, defaultValue = "") String notes) {
-        return ResponseEntity.ok(service.markAction(id, currentEmail(), notes));
-    }
-
-    private String currentEmail() {
-        // fraud-service JWT principal is Long userId — return as string
-        Object p = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        return p != null ? p.toString() : "unknown";
+            @RequestParam(required = false, defaultValue = "") String notes,
+            @RequestHeader(value = "X-Admin-Email", defaultValue = "unknown") String admin) {
+        return ResponseEntity.ok(service.markAction(id, admin, notes));
     }
 }

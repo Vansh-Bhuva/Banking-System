@@ -10,6 +10,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -22,6 +23,9 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final AuthServiceClient authServiceClient;
     private final JavaMailSender mailSender;
+
+    @Value("${banking.dev.log-otp:false}")
+    private boolean logOtp;
 
     /**
      * Transaction completed — debit sender, credit receiver.
@@ -65,20 +69,18 @@ public class NotificationService {
 
 
     @KafkaListener(topics = "fraud.detected")
-    public void consumeFraudDetected(
-            @Payload Map<String, Object> payload) {
+    public void consumeFraudDetected(@Payload Map<String, Object> payload) {
         try {
+            Long userId = toLong(payload.get("userId"));
             String accountNumber = (String) payload.get("accountNumber");
             String reason = (String) payload.get("reason");
+            String transactionId = payload.get("transactionId") != null
+                    ? payload.get("transactionId").toString() : null;
 
-            sendAlert(accountNumber,
-                    "🚨 ACCOUNT BLOCKED",
-                    String.format(
-                            "Your account %s has been blocked. " +
-                                    "Reason: %s. " +
-                                    "Please contact your bank immediately.",
-                            accountNumber, reason));
-
+            notifyUser(userId, accountNumber, "ACCOUNT_BLOCKED", "Account blocked",
+                    String.format("Your account %s has been blocked for security. "
+                            + "Reason: %s. Please contact the bank.", accountNumber, reason),
+                    transactionId);
         } catch (Exception e) {
             log.error("Error sending fraud alert: {}", e.getMessage());
         }
@@ -103,10 +105,10 @@ public class NotificationService {
                 return;
             }
 
-            log.info("=== OTP NOTIFICATION ===");
-            log.info("User: {} Account: {} Tx: {}", userId, accountNumber, transactionId);
-            log.info("OTP: {}", otp);
-            log.info("========================");
+            log.info("OTP notification for user {} account {} tx {}", userId, accountNumber, transactionId);
+            if (logOtp) {
+                log.info("DEV ONLY - OTP for tx {}: {}", transactionId, otp);
+            }
 
             String email;
             try {
@@ -142,24 +144,22 @@ public class NotificationService {
 
 
     @KafkaListener(topics = "transaction.refunded")
-    public void consumeTransactionRefunded(
-            @Payload Map<String, Object> payload) {
+    public void consumeTransactionRefunded(@Payload Map<String, Object> payload) {
         try {
-            String senderAccount = (String) payload
-                    .get("senderAccountNumber");
+            Long userId = toLong(payload.get("userId"));
+            String senderAccount = (String) payload.get("senderAccountNumber");
             String amount = payload.get("amount").toString();
             String reason = (String) payload.get("reason");
+            String transactionId = payload.get("transactionId") != null
+                    ? payload.get("transactionId").toString() : null;
 
-            sendAlert(senderAccount, "💰 REFUND PROCESSED",
-                    String.format(
-                            "Your transaction of ₹%s was cancelled. " +
-                                    "Reason: %s. " +
-                                    "₹%s has been refunded to account %s.",
-                            amount, reason, amount, senderAccount));
-
+            notifyUser(userId, senderAccount, "REFUND_PROCESSED", "Refund processed",
+                    String.format("Your transaction of ₹%s was cancelled. Reason: %s. "
+                                    + "₹%s has been refunded to account %s.",
+                            amount, reason, amount, senderAccount),
+                    transactionId);
         } catch (Exception e) {
-            log.error("Error sending refund notification: {}",
-                    e.getMessage());
+            log.error("Error sending refund notification: {}", e.getMessage());
         }
     }
 
@@ -216,6 +216,39 @@ public class NotificationService {
         log.info("Subject : {}", subject);
         log.info("Message : {}", message);
         log.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+    }
+
+    /** Log + in-app notification + email. Skips the user parts if the event has no userId. */
+    private void notifyUser(Long userId, String accountNumber, String type,
+                            String subject, String message, String transactionId) {
+        sendAlert(accountNumber, subject, message);
+
+        if (userId == null) {
+            log.warn("Event for account {} has no userId - skipping in-app notification and email",
+                    accountNumber);
+            return;
+        }
+        saveNotification(userId, accountNumber, type, subject, message, transactionId);
+        sendEmail(userId, subject, message);
+    }
+
+    private void sendEmail(Long userId, String subject, String body) {
+        try {
+            String email = authServiceClient.getUserEmail(userId);
+            if (email == null || email.isBlank()) return;
+
+            SimpleMailMessage mail = new SimpleMailMessage();
+            mail.setTo(email);
+            mail.setSubject(subject);
+            mail.setText(body);
+            mailSender.send(mail);
+        } catch (Exception e) {
+            log.warn("Could not email user {}: {}", userId, e.getMessage());
+        }
+    }
+
+    private Long toLong(Object value) {
+        return value == null ? null : Long.valueOf(value.toString());
     }
 
     private void saveNotification(

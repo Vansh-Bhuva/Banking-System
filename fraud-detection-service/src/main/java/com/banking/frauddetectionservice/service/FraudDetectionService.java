@@ -6,7 +6,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
@@ -37,7 +36,6 @@ public class FraudDetectionService {
     private static final String VERIFICATION_REQUIRED_TOPIC = "verification.required";
     private static final String FRAUD_CHECK_CLEAN_RESULT_TOPIC = "fraud.check.clean";
 
-    @KafkaListener(topics = "transaction.initiated")
     public FraudCheckResult checkTransaction(Map<String, Object> payload) {
         String transactionId = (String) payload.get("transactionId");
         String accountNumber = (String) payload.get("senderAccountNumber");
@@ -84,34 +82,37 @@ public class FraudDetectionService {
             BigDecimal amount,
             BigDecimal senderBalance) {
 
-        // Pattern 1: Velocity Check
+        // Rule 1: velocity
         if (isVelocityExceeded(accountNumber)) {
             return FraudCheckResult.builder()
                     .fraudDetected(true)
                     .rule("VELOCITY")
                     .severity("HIGH")
-                    .reason("Too many transactions in short window")
+                    .reason(String.format("More than %d transactions within 60 seconds",
+                            maxTransactionsPerMinute))
                     .build();
         }
 
-        // Pattern 2: Amount check
+        // Rule 2: amount far above this account's usual average
         if (isAmountSuspicious(accountNumber, amount)) {
             return FraudCheckResult.builder()
                     .fraudDetected(true)
                     .rule("HIGH_AMOUNT")
                     .severity("MEDIUM")
-                    .reason("Amount exceeds 1,00,000")
+                    .reason(String.format("Amount is more than %.0fx the account's usual average",
+                            suspiciousAmountMultiplier))
                     .build();
         }
 
-        // Pattern 3: Balance Check
+        // Rule 3: transfer drains most of the balance
         if (senderBalance.compareTo(BigDecimal.ZERO) > 0
                 && isBalanceCheckFailed(senderBalance, amount)) {
             return FraudCheckResult.builder()
                     .fraudDetected(true)
-                    .rule("ROUND_NUMBER")
+                    .rule("BALANCE_DRAIN")
                     .severity("LOW")
-                    .reason("Large round-number transfer")
+                    .reason(String.format("Transfer is more than %.0f%% of the account balance",
+                            maxBalancePercentage * 100))
                     .build();
         }
 

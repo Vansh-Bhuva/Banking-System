@@ -73,11 +73,6 @@ spring:
           predicates:
             - Path=/api/v1/admin/fraud/**
 
-        - id: admin-notification
-          uri: http://localhost:8085
-          predicates:
-            - Path=/api/v1/admin/notifications/**
-
         # ─── STATS ROUTES ───────────────────────────────────────────────
 
         - id: admin-stats-users

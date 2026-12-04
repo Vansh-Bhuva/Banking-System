@@ -8,17 +8,20 @@ import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 @Component
 public class AdminRoleFilter implements GlobalFilter, Ordered {
 
     private static final String ADMIN_PREFIX = "/api/v1/admin/";
+    private static final String ADMIN_EMAIL_HEADER = "X-Admin-Email";
 
     @Value("${jwt.secret}")
     private String secret;
@@ -37,28 +40,32 @@ public class AdminRoleFilter implements GlobalFilter, Ordered {
             return exchange.getResponse().setComplete();
         }
 
+        Claims claims;
         try {
-            String role = extractRole(auth.substring(7));
-            if (!"ADMIN".equals(role)) {
-                exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
-                return exchange.getResponse().setComplete();
-            }
+            claims = parseClaims(auth.substring(7));
         } catch (Exception e) {
             exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
             return exchange.getResponse().setComplete();
         }
 
-        return chain.filter(exchange);
+        if (!"ADMIN".equals(claims.get("role", String.class))) {
+            exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
+            return exchange.getResponse().setComplete();
+        }
+
+        // Overwrite any client-supplied value, so it can't be spoofed through the gateway
+        String adminEmail = Objects.toString(claims.getSubject(), "unknown");
+        ServerHttpRequest request = exchange.getRequest().mutate()
+                .headers(h -> h.set(ADMIN_EMAIL_HEADER, adminEmail))
+                .build();
+
+        return chain.filter(exchange.mutate().request(request).build());
     }
 
-    private String extractRole(String token) {
+    private Claims parseClaims(String token) {
         SecretKey key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-        Claims claims = Jwts.parser()
-                .verifyWith(key)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-        return claims.get("role", String.class);
+        return Jwts.parser().verifyWith(key).build()
+                .parseSignedClaims(token).getPayload();
     }
 
     @Override

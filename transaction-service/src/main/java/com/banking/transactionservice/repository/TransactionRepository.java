@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import org.springframework.data.jpa.repository.Modifying;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -54,4 +55,11 @@ public interface TransactionRepository extends JpaRepository<Transaction, String
 
     List<Transaction> findByStatusAndCreatedAtBefore(
             TransactionStatus status, LocalDateTime cutoff);
+
+    /** Atomic claim: returns 1 only for the caller that moves the status, 0 for everyone else. */
+    @Modifying
+    @Query("UPDATE Transaction t SET t.status = :to WHERE t.id = :id AND t.status = :from")
+    int transition(@Param("id") String id,
+                   @Param("from") TransactionStatus from,
+                   @Param("to") TransactionStatus to);
 }

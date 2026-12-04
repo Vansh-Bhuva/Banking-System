@@ -63,15 +63,6 @@ public class TransactionController {
                 transactionService.getTransactionHistory(accountNumber));
     }
 
-    @GetMapping("/{transactionId}/otp")
-    public ResponseEntity<Map<String, Object>> getOTP(
-            @PathVariable String transactionId) {
-
-        return ResponseEntity.ok(
-                transactionService.getOTP(transactionId)
-        );
-    }
-
     @Operation(
             summary = "verify transaction by otp",
             description = "Verify transaction using otp"

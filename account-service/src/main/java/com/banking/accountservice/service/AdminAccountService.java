@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.banking.accountservice.client.AuthServiceClient;
 
 import java.util.Map;
 
@@ -19,6 +20,8 @@ public class AdminAccountService {
 
     private final AccountRepository accountRepository;
     private final AuditLogService auditLogService;
+
+    private final AuthServiceClient authServiceClient;
 
     public Map<String, Object> searchAccounts(String search,
                                               AccountStatus status,
@@ -51,33 +54,77 @@ public class AdminAccountService {
     @Transactional
     public AdminAccountResponse freeze(String accountNumber, Long actorId) {
         Account a = find(accountNumber);
-        String before = "status=" + a.getStatus();
-        a.setStatus(AccountStatus.FROZEN);
-        accountRepository.save(a);
-        auditLogService.log(actorId, "admin", "FREEZE_ACCOUNT",
-                "ACCOUNT", accountNumber, before, "status=FROZEN", null);
-        return map(a);
+        requireStatus(a, "freeze", AccountStatus.ACTIVE);
+        return changeStatus(a, AccountStatus.FROZEN, "FREEZE_ACCOUNT", actorId, null);
     }
 
     @Transactional
     public AdminAccountResponse unfreeze(String accountNumber, Long actorId) {
         Account a = find(accountNumber);
-        String before = "status=" + a.getStatus();
-        a.setStatus(AccountStatus.ACTIVE);
-        accountRepository.save(a);
-        auditLogService.log(actorId, "admin", "UNFREEZE_ACCOUNT",
-                "ACCOUNT", accountNumber, before, "status=ACTIVE", null);
-        return map(a);
+        requireStatus(a, "unfreeze", AccountStatus.FROZEN);
+        return changeStatus(a, AccountStatus.ACTIVE, "UNFREEZE_ACCOUNT", actorId, null);
     }
 
     @Transactional
     public AdminAccountResponse markDormant(String accountNumber, Long actorId) {
         Account a = find(accountNumber);
+        requireStatus(a, "mark dormant", AccountStatus.ACTIVE, AccountStatus.FROZEN);
+        return changeStatus(a, AccountStatus.DORMANT, "MARK_DORMANT", actorId, null);
+    }
+
+    /**
+     * Dormant (or blocked) -> active, after the customer has been re-verified.
+     */
+    @Transactional
+    public AdminAccountResponse reactivate(String accountNumber, String reason, Long actorId) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("A reactivation note is required");
+        }
+        Account a = find(accountNumber);
+        requireStatus(a, "reactivate", AccountStatus.DORMANT, AccountStatus.BLOCKED);
+        verifyKycStillValid(a);
+
+        String note = reason.trim();
+        if (note.length() > 150) note = note.substring(0, 150);   // keep the audit column short
+
+        return changeStatus(a, AccountStatus.ACTIVE, "REACTIVATE_ACCOUNT", actorId, note);
+    }
+
+    // ───────────── helpers ─────────────
+
+    private void requireStatus(Account a, String action, AccountStatus... allowed) {
+        for (AccountStatus s : allowed) {
+            if (a.getStatus() == s) return;
+        }
+        throw new IllegalStateException("Cannot " + action + " an account that is " + a.getStatus());
+    }
+
+    /**
+     * Same rule createAccount uses: the holder must not be PENDING or REJECTED.
+     */
+    private void verifyKycStillValid(Account a) {
+        Map<String, Object> kyc;
+        try {
+            kyc = authServiceClient.getKycStatus(a.getUserId());
+        } catch (Exception e) {
+            throw new IllegalStateException("Unable to verify KYC status. Try again.");
+        }
+        String status = (String) kyc.get("kycStatus");
+        if ("PENDING".equals(status) || "REJECTED".equals(status)) {
+            throw new IllegalStateException(
+                    "Holder's KYC is " + status + ". Complete KYC re-verification before reactivating.");
+        }
+    }
+
+    private AdminAccountResponse changeStatus(Account a, AccountStatus to, String action,
+                                              Long actorId, String note) {
         String before = "status=" + a.getStatus();
-        a.setStatus(AccountStatus.DORMANT);
+        a.setStatus(to);
         accountRepository.save(a);
-        auditLogService.log(actorId, "admin", "MARK_DORMANT",
-                "ACCOUNT", accountNumber, before, "status=DORMANT", null);
+
+        String after = "status=" + to + (note != null ? " note=" + note : "");
+        auditLogService.log(actorId, "admin", action, "ACCOUNT", a.getAccountNumber(),
+                before, after, null);
         return map(a);
     }
 

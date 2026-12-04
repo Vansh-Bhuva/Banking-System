@@ -19,6 +19,9 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -40,6 +43,9 @@ public class TransactionService {
     private static final String TRANSACTION_COMPLETED_TOPIC = "transaction.completed";
     private static final String TRANSACTION_REFUNDED_TOPIC = "transaction.refunded";
     private static final String FRAUD_DETECTED_TOPIC = "fraud.detected";
+
+    private final TransactionTemplate transactionTemplate;
+    private static final long OTP_VALID_MINUTES = 5;
 
     public TransactionResponse transfer(TransferRequest request) {
 
@@ -148,88 +154,117 @@ public class TransactionService {
                 .collect(Collectors.toList());
     }
 
+    // ───────────── OTP verification ─────────────
+
+    @Transactional
     public TransactionResponse verifyOTP(String transactionID, String otp) {
         log.info("OTP verification for the transaction: {}", transactionID);
 
         Transaction transaction = transactionRepository.findById(transactionID)
-                .orElseThrow(() -> new RuntimeException(
-                        "Transaction not found " + transactionID
-                ));
+                .orElseThrow(() -> new RuntimeException("Transaction not found " + transactionID));
+
+        // SECURITY: only the owner can verify, and only while the transfer is waiting
+        if (!transaction.getUserId().equals(currentUserId())) {
+            throw new RuntimeException("You are not authorized to verify this transaction");
+        }
+        if (transaction.getStatus() != TransactionStatus.PROCESSING) {
+            throw new IllegalStateException(
+                    "This transaction is not waiting for verification (status: "
+                            + transaction.getStatus() + ")");
+        }
 
         String otpKey = "verification:otp" + transactionID;
         String storedOtp = redisTemplate.opsForValue().get(otpKey);
 
         if (storedOtp == null) {
-            // OTP EXPIRED
+            // A very new transfer may simply not have its OTP yet (fraud check still running)
+            if (transaction.getCreatedAt() != null && transaction.getCreatedAt()
+                    .isAfter(LocalDateTime.now().minusMinutes(OTP_VALID_MINUTES))) {
+                throw new IllegalStateException(
+                        "No OTP is pending for this transaction yet. Please try again in a moment.");
+            }
             log.warn("OTP expired for transaction: {}", transactionID);
-            compensateTransaction(transaction, "OTP expired - transaction cancelled and amount refunded");
+            compensateTransaction(transaction,
+                    "OTP expired - transaction cancelled and amount refunded");
             return mapToResponse(transaction);
         }
 
-        if (!storedOtp.equals(otp)) {
-            // BLOCK ACCOUNT AND REFUND
+        redisTemplate.delete(otpKey);   // single use, right or wrong
+
+        boolean matches = MessageDigest.isEqual(
+                storedOtp.getBytes(StandardCharsets.UTF_8),
+                otp.getBytes(StandardCharsets.UTF_8));
+
+        if (!matches) {
             log.warn("Wrong OTP - blocking account and refunding: {}", transactionID);
-            redisTemplate.delete(otpKey);
             blockAccountAndCompensate(transaction,
-                    "Wrong OTP entered - transaction cancelled, " +
-                            "account blocked for security");
-
+                    "Wrong OTP entered - transaction cancelled, account blocked for security");
             return mapToResponse(transaction);
         }
 
-        // OTP correct - complete transaction
         log.info("OTP verified - completing transaction: {}", transactionID);
-        redisTemplate.delete(otpKey);
         completeTransaction(transaction);
         return mapToResponse(transaction);
     }
 
-    private void compensateTransaction(Transaction transaction, String reason) {
-        log.warn("SAGA COMPENSATION - refunding: {} amount: {}",
-                transaction.getSenderAccountNumber(),
-                transaction.getAmount());
+    // ───────────── State changes: each one atomically claims the transaction first ─────────────
 
-        // CREDIT MONEY BACK TO SENDER SYNCHRONOUSLY
+    private boolean compensateTransaction(Transaction transaction, String reason) {
+        if (transactionRepository.transition(transaction.getId(),
+                TransactionStatus.PROCESSING, TransactionStatus.FLAGGED) == 0) {
+            log.warn("Transaction {} was already handled - skipping refund", transaction.getId());
+            return false;
+        }
+
+        log.warn("SAGA COMPENSATION - refunding: {} amount: {}",
+                transaction.getSenderAccountNumber(), transaction.getAmount());
+
+        // If this throws, the surrounding DB transaction rolls the claim back so it can be retried
         accountServiceClient.creditBalance(
-                transaction.getSenderAccountNumber(),
-                transaction.getAmount());
+                transaction.getSenderAccountNumber(), transaction.getAmount());
 
         transaction.setStatus(TransactionStatus.FLAGGED);
-        transaction.setFailureReason(reason +
-                " - SAGA Compensation executed, amount refunded at " + LocalDateTime.now());
-
+        transaction.setFailureReason(reason
+                + " - SAGA Compensation executed, amount refunded at " + LocalDateTime.now());
         transactionRepository.save(transaction);
 
-        // PUBLISH refund event - Notification service will alert user
         Map<String, Object> refundEvent = new HashMap<>();
         refundEvent.put("transactionId", transaction.getId());
+        refundEvent.put("userId", transaction.getUserId());
         refundEvent.put("senderAccountNumber", transaction.getSenderAccountNumber());
         refundEvent.put("amount", transaction.getAmount());
         refundEvent.put("reason", reason);
-
         kafkaTemplate.send(TRANSACTION_REFUNDED_TOPIC, transaction.getId(), refundEvent);
 
-        log.info("SAGA COMPENSATION COMPLETE - {} refunded to  {}",
+        log.info("SAGA COMPENSATION COMPLETE - {} refunded to {}",
                 transaction.getAmount(), transaction.getSenderAccountNumber());
+        return true;
     }
 
     private void blockAccountAndCompensate(Transaction transaction, String reason) {
+        // Refund first; only block the account if this call really handled the transaction
+        if (!compensateTransaction(transaction, reason)) {
+            return;
+        }
 
-        // Publish fraud.detected -> Account Service will block account
         Map<String, Object> fraudEvent = new HashMap<>();
         fraudEvent.put("transactionId", transaction.getId());
+        fraudEvent.put("userId", transaction.getUserId());
         fraudEvent.put("accountNumber", transaction.getSenderAccountNumber());
         fraudEvent.put("reason", reason);
 
         kafkaTemplate.send(FRAUD_DETECTED_TOPIC, transaction.getSenderAccountNumber(), fraudEvent);
-        log.warn("fraud.detected published - account: {} will be blocked, Kindly contact to the bank",
+        log.warn("fraud.detected published - account: {} will be blocked",
                 transaction.getSenderAccountNumber());
-
-        // SAGA COMPENSATION - refund Sender
-        compensateTransaction(transaction, reason);
     }
 
-    private void completeTransaction(Transaction transaction) {
+    private boolean completeTransaction(Transaction transaction) {
+        if (transactionRepository.transition(transaction.getId(),
+                TransactionStatus.PROCESSING, TransactionStatus.COMPLETED) == 0) {
+            log.warn("Transaction {} was already handled - skipping completion", transaction.getId());
+            return false;
+        }
+
         transaction.setStatus(TransactionStatus.COMPLETED);
         transaction.setCompletedAt(LocalDateTime.now());
         transactionRepository.save(transaction);
@@ -242,13 +277,13 @@ public class TransactionService {
                 transaction.getDescription(),
                 transaction.getUserId()
         );
-
         kafkaTemplate.send(TRANSACTION_COMPLETED_TOPIC, transaction.getId(), completedEvent);
 
-        log.info("SAGA COMPLETE - Transaction {} completed",
-                transaction.getId());
+        log.info("SAGA COMPLETE - Transaction {} completed", transaction.getId());
+        return true;
     }
 
+    @Transactional
     public void processCleanResult(String transactionID) {
         Optional<Transaction> opt = transactionRepository.findById(transactionID);
 
@@ -258,25 +293,16 @@ public class TransactionService {
         }
 
         Transaction transaction = opt.get();
-
         if (transaction.getStatus() != TransactionStatus.PROCESSING) {
             log.warn("Transaction {} not PROCESSING (status={}) — skipping",
                     transactionID, transaction.getStatus());
             return;
         }
 
-        completeTransaction(transaction);
-    }
-
-    public Map<String, Object> getOTP(String transactionID) {
-        String otpKey = "verification:otp" + transactionID;   // ← must match generation key
-        String storedOtp = redisTemplate.opsForValue().get(otpKey);
-        if (storedOtp == null) throw new RuntimeException("OTP expired or not generated");
-        return Map.of("otp", storedOtp, "otpRequired", true);
+        completeTransaction(transaction);   // the atomic claim makes duplicates harmless
     }
 
     @Scheduled(fixedRate = 60_000)   // every 60 seconds
-    @Transactional
     public void expireStaleOtpTransfers() {
         LocalDateTime cutoff = LocalDateTime.now().minusMinutes(10);
 
@@ -287,15 +313,26 @@ public class TransactionService {
 
         log.warn("Found {} stale PROCESSING transactions — refunding", stale.size());
 
-        for (Transaction tx : stale) {
+        for (Transaction candidate : stale) {
             try {
-                compensateTransaction(tx, "OTP not verified within time limit — auto-refunded");
-                log.info("Auto-refunded tx {} amount {} to {}",
-                        tx.getId(), tx.getAmount(), tx.getSenderAccountNumber());
+                // One DB transaction per item, so a failed refund rolls back only its own claim
+                transactionTemplate.executeWithoutResult(status -> {
+                    Transaction tx = transactionRepository.findById(candidate.getId()).orElseThrow();
+                    if (compensateTransaction(tx,
+                            "OTP not verified within time limit — auto-refunded")) {
+                        log.info("Auto-refunded tx {} amount {} to {}",
+                                tx.getId(), tx.getAmount(), tx.getSenderAccountNumber());
+                    }
+                });
             } catch (Exception e) {
-                log.error("Auto-refund failed for tx {}: {}", tx.getId(), e.getMessage());
+                log.error("Auto-refund failed for tx {}: {}", candidate.getId(), e.getMessage());
             }
         }
+    }
+
+    private Long currentUserId() {
+        return Long.parseLong(SecurityContextHolder.getContext()
+                .getAuthentication().getPrincipal().toString());
     }
 
     private TransactionResponse mapToResponse(Transaction transaction) {
@@ -351,6 +388,7 @@ public class TransactionService {
         transactionRepository.save(transaction);
 
         Map<String, Object> refundEvent = new HashMap<>();
+        refundEvent.put("userId", transaction.getUserId());
         refundEvent.put("transactionId", transaction.getId());
         refundEvent.put("senderAccountNumber", transaction.getSenderAccountNumber());
         refundEvent.put("amount", transaction.getAmount());

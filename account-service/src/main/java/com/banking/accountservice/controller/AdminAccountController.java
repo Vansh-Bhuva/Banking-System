@@ -58,6 +58,14 @@ public class AdminAccountController {
         return ResponseEntity.ok(adminAccountService.markDormant(accountNumber, currentActor()));
     }
 
+    @PutMapping("/{accountNumber}/reactivate")
+    public ResponseEntity<AdminAccountResponse> reactivate(
+            @PathVariable String accountNumber,
+            @RequestParam String reason) {
+        return ResponseEntity.ok(
+                adminAccountService.reactivate(accountNumber, reason, currentActor()));
+    }
+
     @GetMapping("/audit")
     public ResponseEntity<Map<String, Object>> audit(
             @RequestParam(required = false) Long actor,
