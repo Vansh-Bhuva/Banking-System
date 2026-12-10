@@ -62,8 +62,6 @@ public class AccountRequestService {
         r.setPhone(dto.getPhone());
         r.setDateOfBirth(dto.getDateOfBirth());
         r.setAddress(dto.getAddress());
-        r.setAadhaar(dto.getAadhaar());
-        r.setPan(dto.getPan());
         repo.save(r);
 
         otpService.send("ACCOUNT_REQUEST", email);
@@ -107,11 +105,7 @@ public class AccountRequestService {
                 .phone(r.getPhone())
                 .password(encoder.encode(tempPassword))
                 .role(Role.CUSTOMER)
-                .aadhaarEncrypted(r.getAadhaar())
-                .panEncrypted(r.getPan())
-                .kycStatus(KycStatus.FULL_KYC)
-                .kycSubmittedAt(r.getSubmittedAt())
-                .kycVerifiedAt(now)
+                .kycStatus(KycStatus.PENDING)     // identity verification is a separate step
                 .passwordChangeRequired(true)
                 .tempPasswordExpiresAt(now.plusHours(24))
                 .build();
@@ -130,7 +124,7 @@ public class AccountRequestService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                mailService.send(email, "Your bank account request is approved",
+                mailService.send(email, "After you change it, complete your KYC (Aadhaar, PAN and documents) to open an account.",
                         "Hello " + name + ",\n\nYour request was approved.\n\n"
                                 + "Login email: " + email + "\nTemporary password: " + tempPassword + "\n\n"
                                 + "It expires in 24 hours, and you must change it at first login.");

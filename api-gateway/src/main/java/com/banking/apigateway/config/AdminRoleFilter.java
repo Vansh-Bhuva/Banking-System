@@ -30,6 +30,11 @@ public class AdminRoleFilter implements GlobalFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getPath().value();
 
+        if (path.startsWith("/api/auth/internal/")) {
+            exchange.getResponse().setStatusCode(HttpStatus.NOT_FOUND);
+            return exchange.getResponse().setComplete();
+        }
+
         if (!path.startsWith(ADMIN_PREFIX)) {
             return chain.filter(exchange);
         }

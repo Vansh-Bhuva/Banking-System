@@ -1,9 +1,11 @@
 package com.banking.transactionservice.controller;
 
 import com.banking.transactionservice.dto.AdminTransactionResponse;
+import com.banking.transactionservice.dto.CashDepositRequest;
 import com.banking.transactionservice.model.TransactionStatus;
 import com.banking.transactionservice.service.AdminTransactionService;
 import com.banking.transactionservice.service.AuditLogService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -62,5 +64,11 @@ public class AdminTransactionController {
             @PathVariable String id,
             @RequestParam String reason) {
         return ResponseEntity.ok(adminTransactionService.reverse(id, reason,currentActor()));
+    }
+
+    @PostMapping("/deposit")
+    public ResponseEntity<AdminTransactionResponse> deposit(
+            @Valid @RequestBody CashDepositRequest request) {
+        return ResponseEntity.ok(adminTransactionService.cashDeposit(request, currentActor()));
     }
 }

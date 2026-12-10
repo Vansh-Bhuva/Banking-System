@@ -13,6 +13,7 @@ public class ProfileResponse {
     private String name;
     private String email;
     private Role role;
+    private String phone;
     private KycStatus kycStatus;
     private Boolean blocked;
     private LocalDateTime kycSubmittedAt;

@@ -4,6 +4,7 @@ import com.banking.accountservice.dto.AdminAccountResponse;
 import com.banking.accountservice.model.Account;
 import com.banking.accountservice.model.AccountStatus;
 import com.banking.accountservice.repository.AccountRepository;
+import com.banking.accountservice.security.BearerToken;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.*;
@@ -102,14 +103,15 @@ public class AdminAccountService {
     /**
      * Same rule createAccount uses: the holder must not be PENDING or REJECTED.
      */
+    /** Re-checks the account holder's KYC before reactivation (uses the admin's own token). */
     private void verifyKycStillValid(Account a) {
-        Map<String, Object> kyc;
+        Map<String, Object> user;
         try {
-            kyc = authServiceClient.getKycStatus(a.getUserId());
+            user = authServiceClient.getUserAsAdmin(a.getUserId(), BearerToken.current());
         } catch (Exception e) {
             throw new IllegalStateException("Unable to verify KYC status. Try again.");
         }
-        String status = (String) kyc.get("kycStatus");
+        String status = (String) user.get("kycStatus");
         if ("PENDING".equals(status) || "REJECTED".equals(status)) {
             throw new IllegalStateException(
                     "Holder's KYC is " + status + ". Complete KYC re-verification before reactivating.");

@@ -28,6 +28,15 @@ spring:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
 
+  spring:
+    servlet:
+      multipart:
+        max-file-size: 2MB
+        max-request-size: 7MB
+
+  kyc:
+    strict-id-validation: true   # false = only check lengths/format (handy for demos)
+
 server:
   port: 8086
 

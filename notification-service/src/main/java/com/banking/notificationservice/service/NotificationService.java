@@ -207,6 +207,23 @@ public class NotificationService {
         }
     }
 
+    @KafkaListener(topics = "account.deposit.completed")
+    public void consumeCashDeposit(@Payload Map<String, Object> payload) {
+        try {
+            Long userId = toLong(payload.get("userId"));
+            String accountNumber = (String) payload.get("accountNumber");
+            String amount = payload.get("amount").toString();
+            String transactionId = payload.get("transactionId") != null
+                    ? payload.get("transactionId").toString() : null;
+
+            notifyUser(userId, accountNumber, "CASH_DEPOSIT", "Cash deposit received",
+                    String.format("₹%s was deposited into your account %s.", amount, accountNumber),
+                    transactionId);
+        } catch (Exception e) {
+            log.error("Error sending deposit notification: {}", e.getMessage());
+        }
+    }
+
     private void sendAlert(String accountNumber,
                            String subject,
                            String message) {

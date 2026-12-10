@@ -18,4 +18,5 @@ public class AdminUserResponse {
     private String panMasked;       // "XXXXX1234X"
     private LocalDateTime kycVerifiedAt;
     private String kycRejectionReason;
+    private LocalDateTime kycSubmittedAt;
 }

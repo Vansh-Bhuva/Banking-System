@@ -25,12 +25,4 @@ public class AccountRequestDto {
 
     @NotBlank
     private String address;
-
-    @NotBlank
-    @Pattern(regexp = "\\d{12}", message = "Aadhaar must be 12 digits")
-    private String aadhaar;
-
-    @NotBlank
-    @Pattern(regexp = "[A-Z]{5}[0-9]{4}[A-Z]", message = "Invalid PAN")
-    private String pan;
 }

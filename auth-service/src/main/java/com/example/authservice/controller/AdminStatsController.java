@@ -19,7 +19,7 @@ public class AdminStatsController {
     public ResponseEntity<Map<String, Object>> stats() {
         long total = userRepository.count();
         long blocked = userRepository.countByBlocked(true);
-        long pendingKyc = userRepository.countByKycStatus(KycStatus.PENDING);
+        long pendingKyc = userRepository.countByKycStatusAndKycSubmittedAtIsNotNull(KycStatus.PENDING);
         long fullKyc = userRepository.countByKycStatus(KycStatus.FULL_KYC);
 
         return ResponseEntity.ok(Map.of(

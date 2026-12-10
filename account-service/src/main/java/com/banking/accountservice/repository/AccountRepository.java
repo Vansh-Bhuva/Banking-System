@@ -2,6 +2,7 @@ package com.banking.accountservice.repository;
 
 import com.banking.accountservice.model.Account;
 import com.banking.accountservice.model.AccountStatus;
+import com.banking.accountservice.model.AccountType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import org.springframework.data.domain.Page;
@@ -18,6 +19,7 @@ public interface AccountRepository extends JpaRepository<Account, String> {
     boolean existsByAccountNumber(String accountNumber);
     boolean existsByEmail(String email);
     boolean existsByUserIdAndEmail(Long userId, String email);
+    boolean existsByUserIdAndAccountType(Long userId, AccountType accountType);
     List<Account> findByUserId(Long userId);
     Page<Account> findByStatus(AccountStatus status, Pageable pageable);
 

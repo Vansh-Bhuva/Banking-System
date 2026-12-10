@@ -7,6 +7,7 @@ import com.banking.accountservice.model.Account;
 import com.banking.accountservice.model.AccountStatus;
 import com.banking.accountservice.model.AccountType;
 import com.banking.accountservice.repository.AccountRepository;
+import com.banking.accountservice.security.BearerToken;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -30,61 +31,59 @@ public class AccountService {
     private static SecureRandom secureRandom = new SecureRandom();
     private final AuthServiceClient authServiceClient;
 
-
     @Transactional
     public AccountResponse createAccount(CreateAccountRequest request) {
 
         Long userId = (Long) SecurityContextHolder
                 .getContext().getAuthentication().getPrincipal();
 
-        // account-service AccountService.createAccount
-        if (accountRepository.existsByUserIdAndEmail(userId, request.getEmail())) {
-            throw new RuntimeException("Account with this email already exists for you");
+        if (request.getAccountType() == AccountType.FIXED_DEPOSIT) {
+            throw new IllegalArgumentException("Fixed deposits cannot be opened as a regular account");
         }
 
-        // ── KYC gate ──
-        Map<String, Object> kyc;
+        // One account of each type per customer
+        if (accountRepository.existsByUserIdAndAccountType(userId, request.getAccountType())) {
+            throw new IllegalStateException(
+                    "You already have a " + request.getAccountType() + " account");
+        }
+
+        // Identity and KYC come from the customer's verified profile, never from the form
+        Map<String, Object> profile;
         try {
-            kyc = authServiceClient.getKycStatus(userId);
+            profile = authServiceClient.getMyProfile(BearerToken.current());
+        } catch (feign.FeignException e) {
+            log.error("Profile lookup failed for user {} (HTTP {}): {}",
+                    userId, e.status(), e.getMessage(), e);
+            throw new IllegalStateException("Unable to verify KYC status (auth-service returned HTTP "
+                    + e.status() + "). Try again.");
         } catch (Exception e) {
-            throw new RuntimeException("Unable to verify KYC status. Try again.");
+            log.error("Profile lookup failed for user {}", userId, e);
+            throw new IllegalStateException("Unable to verify KYC status. Try again.");
         }
-        String kycStatus = (String) kyc.get("kycStatus");
 
-        if ("PENDING".equals(kycStatus) || "REJECTED".equals(kycStatus)) {
-            throw new RuntimeException(
+        if (!"FULL_KYC".equals(profile.get("kycStatus"))) {
+            throw new IllegalStateException(
                     "KYC not completed. Complete KYC before opening an account.");
-        }
-
-        log.info("Creating account for: {} (KYC={})", request.getEmail(), kycStatus);
-
-        if (accountRepository.existsByEmail(request.getEmail())) {
-            throw new RuntimeException("Account already exists for email: " + request.getEmail());
         }
 
         Account account = new Account();
         account.setUserId(userId);
-        account.setAccountHolderName(request.getAccountHolderName());
-        account.setEmail(request.getEmail());
-        account.setPhone(request.getPhone());
+        account.setAccountHolderName((String) profile.get("name"));
+        account.setEmail((String) profile.get("email"));
+        String phone = (String) profile.get("phone");
+        account.setPhone(phone != null ? phone : "");
         account.setAccountType(request.getAccountType());
         account.setStatus(AccountStatus.ACTIVE);
-        account.setBalance(request.getInitialDeposit());
+        account.setBalance(BigDecimal.ZERO);              // accounts always open empty
         account.setAccountNumber(generateAccountNumber());
-
-        // ── OTP_EKYC restricted limit ──
-        BigDecimal limit;
-        if ("OTP_EKYC".equals(kycStatus)) {
-            limit = new BigDecimal("10000");   // ₹10k/day until upgraded
-        } else {
-            limit = request.getAccountType() == AccountType.SAVINGS
-                    ? new BigDecimal("100000")
-                    : new BigDecimal("500000");
-        }
-        account.setDailyTransactionLimit(limit);
+        account.setDailyTransactionLimit(
+                request.getAccountType() == AccountType.SAVINGS
+                        ? new BigDecimal("100000")
+                        : new BigDecimal("500000"));
 
         Account saved = accountRepository.save(account);
-        log.info("Account created: {}", saved.getAccountNumber());
+        log.info("Account created: {} ({}) for user {}",
+                saved.getAccountNumber(), saved.getAccountType(), userId);
         return mapToResponse(saved);
     }
 
@@ -124,6 +123,9 @@ public class AccountService {
 
     @Transactional
     public void deductBalance(String accountNumber, BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Amount must be positive");
+        }
         log.info("Deducting {} from account: {}", amount, accountNumber);
         Account account = findByAccountNumber(accountNumber);
         resetDailyCounterIfNeeded(account);
@@ -163,6 +165,9 @@ public class AccountService {
 
     @Transactional
     public void creditBalance(String accountNumber, BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Amount must be positive");
+        }
         log.info("Crediting {} to account: {}", amount, accountNumber);
         Account account = findByAccountNumber(accountNumber);
         account.setBalance(account.getBalance().add(amount));

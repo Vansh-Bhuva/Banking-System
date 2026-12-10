@@ -22,4 +22,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
     long countByKycStatus(KycStatus status);
 
     long countByBlocked(Boolean blocked);
+
+    Page<User> findByKycStatusAndKycSubmittedAtIsNotNull(KycStatus status, Pageable pageable);
+
+    long countByKycStatusAndKycSubmittedAtIsNotNull(KycStatus status);
+
+    boolean existsByAadhaarEncrypted(String aadhaar);
+    boolean existsByPanEncrypted(String pan);
+    boolean existsByAadhaarEncryptedAndIdNot(String aadhaar, Long id);
+    boolean existsByPanEncryptedAndIdNot(String pan, Long id);
 }

@@ -5,15 +5,19 @@ import com.example.authservice.enums.KycStatus;
 import com.example.authservice.repository.UserRepository;
 import com.example.authservice.security.JwtService;
 import com.example.authservice.service.AuthService;
+import com.example.authservice.service.KycService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.Map;
 
 @RestController
@@ -24,6 +28,7 @@ public class AuthController {
     private final AuthService authService;
     private final UserRepository userRepository;
     private final JwtService jwtService;
+    private final KycService kycService;
 
     @Value("${internal.key}")
     private String expectedInternalKey;
@@ -60,54 +65,31 @@ public class AuthController {
         );
     }
 
-    @GetMapping("/internal/users/{userId}/kyc")
-    public ResponseEntity<Map<String, Object>> getKycStatus(@PathVariable Long userId) {
-        var u = userRepository.findById(userId)
+    @GetMapping("/kyc/me")
+    public ResponseEntity<Map<String, Object>> myKyc() {
+        var u = userRepository.findById(currentUserId())
                 .orElseThrow(() -> new RuntimeException("User not found"));
-        return ResponseEntity.ok(Map.of(
-                "kycStatus", u.getKycStatus().name(),
-                "submittedAt", String.valueOf(u.getKycSubmittedAt()),
-                "verifiedAt", String.valueOf(u.getKycVerifiedAt())
-        ));
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("userId", u.getId());
+        body.put("kycStatus", u.getKycStatus().name());
+        body.put("submittedAt", u.getKycSubmittedAt() != null ? u.getKycSubmittedAt().toString() : null);
+        body.put("verifiedAt", u.getKycVerifiedAt() != null ? u.getKycVerifiedAt().toString() : null);
+        body.put("rejectionReason", u.getKycRejectionReason());
+        return ResponseEntity.ok(body);
     }
 
-    @PostMapping("/kyc/submit")
-    public ResponseEntity<Map<String, Object>> submitKyc(
-            @Valid @RequestBody KycSubmitRequest req) {
+    @PostMapping(value = "/kyc/submit", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, String>> submitKyc(
+            @RequestParam("aadhaar") String aadhaar,
+            @RequestParam("pan") String pan,
+            @RequestParam("idProof") MultipartFile idProof,
+            @RequestParam("panCard") MultipartFile panCard,
+            @RequestParam("selfie") MultipartFile selfie) {
 
-        Object principal = SecurityContextHolder.getContext()
-                .getAuthentication().getPrincipal();
-
-        Long userId;
-        if (principal instanceof com.example.authservice.security.CustomUserDetails u) {
-            userId = u.getUser().getId();
-        } else if (principal instanceof Long l) {
-            userId = l;
-        } else {
-            throw new RuntimeException("Unauthenticated request");
-        }
-
-        var u = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        if (u.getKycStatus() == KycStatus.FULL_KYC) {
-            throw new RuntimeException("KYC already verified");
-        }
-        if (u.getKycSubmittedAt() != null && u.getKycStatus() == KycStatus.PENDING) {
-            throw new RuntimeException("KYC already submitted — awaiting review");
-        }
-
-        u.setAadhaarEncrypted(req.getAadhaar());
-        u.setPanEncrypted(req.getPan());
-        u.setKycSubmittedAt(LocalDateTime.now());
-        u.setKycStatus(KycStatus.PENDING);
-        userRepository.save(u);
-
+        kycService.submit(currentUserId(), aadhaar, pan, idProof, panCard, selfie);
         return ResponseEntity.ok(Map.of(
-                "message", "KYC submitted — pending admin review",
-                "kycStatus", u.getKycStatus().name(),
-                "submittedAt", u.getKycSubmittedAt().toString()
-        ));
+                "message", "KYC submitted. It is usually reviewed within one working day."));
     }
 
     @GetMapping("/users/{userId}/kyc")
@@ -151,6 +133,7 @@ public class AuthController {
         r.setName(u.getName());
         r.setEmail(u.getEmail());
         r.setRole(u.getRole());
+        r.setPhone(u.getPhone());
         r.setKycStatus(u.getKycStatus());
         r.setBlocked(u.getBlocked());
         r.setKycSubmittedAt(u.getKycSubmittedAt());

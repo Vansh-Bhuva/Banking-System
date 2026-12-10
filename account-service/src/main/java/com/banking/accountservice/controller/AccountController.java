@@ -11,6 +11,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.AccessDeniedException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,6 +30,17 @@ import java.util.List;
 public class AccountController {
 
     private final AccountService accountService;
+    @Value("${INTERNAL_KEY}")
+    private String internalKey;
+
+    private void requireInternalKey(String provided) {
+        boolean ok = provided != null && MessageDigest.isEqual(
+                provided.getBytes(StandardCharsets.UTF_8),
+                internalKey.getBytes(StandardCharsets.UTF_8));
+        if (!ok) {
+            throw new AccessDeniedException("This endpoint is for internal services only");
+        }
+    }
 
     @Operation(
             summary = "Create an account",
@@ -77,35 +92,29 @@ public class AccountController {
     // Block account
     @PutMapping("/{accountNumber}/block")
     public ResponseEntity<String> blockAccount(
-            @PathVariable String accountNumber) {
+            @PathVariable String accountNumber,
+            @RequestHeader(value = "X-Internal-Key", required = false) String key) {
+        requireInternalKey(key);
         accountService.blockAccount(accountNumber);
         return ResponseEntity.ok("Account blocked successfully");
     }
 
-    /**
-     * SAGA STEP 1 — Deduct balance.
-     * Called by Transaction Service when transfer is initiated.
-     */
-    @Operation(
-            summary = "Deduct balance by account number",
-            description = "deduct balance using the account number"
-    )
     @PutMapping("/{accountNumber}/deduct")
     public ResponseEntity<String> deductBalance(
             @PathVariable String accountNumber,
-            @RequestParam BigDecimal amount) {
+            @RequestParam BigDecimal amount,
+            @RequestHeader(value = "X-Internal-Key", required = false) String key) {
+        requireInternalKey(key);
         accountService.deductBalance(accountNumber, amount);
         return ResponseEntity.ok("Balance deducted successfully");
     }
 
-    @Operation(
-            summary = "Credit balance by account number",
-            description = "Credit balance using the account number"
-    )
     @PutMapping("/{accountNumber}/credit")
     public ResponseEntity<String> creditBalance(
             @PathVariable String accountNumber,
-            @RequestParam BigDecimal amount) {
+            @RequestParam BigDecimal amount,
+            @RequestHeader(value = "X-Internal-Key", required = false) String key) {
+        requireInternalKey(key);
         accountService.creditBalance(accountNumber, amount);
         return ResponseEntity.ok("Balance credited successfully");
     }

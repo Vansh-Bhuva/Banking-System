@@ -57,6 +57,12 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage(), req.getRequestURI());
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleTooLarge(HttpServletRequest req) {
+        return buildErrorResponse(HttpStatus.PAYLOAD_TOO_LARGE,
+                "Each file must be 2 MB or smaller", req.getRequestURI());
+    }
+
     private ResponseEntity<ErrorResponse> buildErrorResponse(
             HttpStatus status,
             String message,
