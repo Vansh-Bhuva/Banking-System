@@ -22,9 +22,6 @@ public interface AccountServiceClient {
     String creditBalance(@PathVariable String accountNumber,
                          @RequestParam BigDecimal amount);
 
-    @GetMapping("/api/v1/accounts/{accountNumber}/balance")
-    BigDecimal getBalance(@PathVariable String accountNumber);
-
     @GetMapping("/api/v1/accounts/{accountNumber}")
     AccountDto getAccount(@PathVariable String accountNumber);
 }

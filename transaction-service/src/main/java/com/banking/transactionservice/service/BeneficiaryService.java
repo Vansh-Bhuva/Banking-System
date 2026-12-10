@@ -4,7 +4,7 @@ import com.banking.transactionservice.client.AccountServiceClient;
 import com.banking.transactionservice.dto.AddBeneficiaryRequest;
 import com.banking.transactionservice.dto.BeneficiaryResponse;
 import com.banking.transactionservice.model.Beneficiary;
-import com.banking.transactionservice.model.BeneficiaryStatus;
+import com.banking.transactionservice.enums.BeneficiaryStatus;
 import com.banking.transactionservice.repository.BeneficiaryRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

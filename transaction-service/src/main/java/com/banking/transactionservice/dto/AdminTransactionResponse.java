@@ -1,7 +1,7 @@
 package com.banking.transactionservice.dto;
 
-import com.banking.transactionservice.model.TransactionStatus;
-import com.banking.transactionservice.model.TransactionType;
+import com.banking.transactionservice.enums.TransactionStatus;
+import com.banking.transactionservice.enums.TransactionType;
 import lombok.Data;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

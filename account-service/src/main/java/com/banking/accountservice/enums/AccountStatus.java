@@ -1,4 +1,4 @@
-package com.banking.accountservice.model;
+package com.banking.accountservice.enums;
 
 
 public enum AccountStatus {

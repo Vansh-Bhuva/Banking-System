@@ -5,7 +5,6 @@ import com.example.authservice.enums.Role;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -59,9 +58,6 @@ public class User {
 
     private LocalDateTime kycSubmittedAt;
     private LocalDateTime kycVerifiedAt;
-    private LocalDate kycExpiryDate;
-
-    private Integer fyYear;
 
     // ── Admin block ────────────────────────────────
     @Column(nullable = false)

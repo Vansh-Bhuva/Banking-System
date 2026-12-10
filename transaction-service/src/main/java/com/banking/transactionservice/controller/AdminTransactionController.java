@@ -2,7 +2,7 @@ package com.banking.transactionservice.controller;
 
 import com.banking.transactionservice.dto.AdminTransactionResponse;
 import com.banking.transactionservice.dto.CashDepositRequest;
-import com.banking.transactionservice.model.TransactionStatus;
+import com.banking.transactionservice.enums.TransactionStatus;
 import com.banking.transactionservice.service.AdminTransactionService;
 import com.banking.transactionservice.service.AuditLogService;
 import jakarta.validation.Valid;

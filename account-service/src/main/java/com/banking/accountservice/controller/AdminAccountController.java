@@ -1,7 +1,7 @@
 package com.banking.accountservice.controller;
 
 import com.banking.accountservice.dto.AdminAccountResponse;
-import com.banking.accountservice.model.AccountStatus;
+import com.banking.accountservice.enums.AccountStatus;
 import com.banking.accountservice.service.AdminAccountService;
 import com.banking.accountservice.service.AuditLogService;
 import lombok.RequiredArgsConstructor;

@@ -1,7 +1,7 @@
 package com.banking.transactionservice.repository;
 
 import com.banking.transactionservice.model.Beneficiary;
-import com.banking.transactionservice.model.BeneficiaryStatus;
+import com.banking.transactionservice.enums.BeneficiaryStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

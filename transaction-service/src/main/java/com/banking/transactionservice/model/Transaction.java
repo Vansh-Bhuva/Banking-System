@@ -1,5 +1,7 @@
 package com.banking.transactionservice.model;
 
+import com.banking.transactionservice.enums.TransactionStatus;
+import com.banking.transactionservice.enums.TransactionType;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;

@@ -1,6 +1,6 @@
 package com.banking.transactionservice.dto;
 
-import com.banking.transactionservice.model.BeneficiaryStatus;
+import com.banking.transactionservice.enums.BeneficiaryStatus;
 import lombok.Data;
 
 import java.time.LocalDateTime;

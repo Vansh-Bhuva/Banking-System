@@ -1,4 +1,4 @@
-package com.banking.transactionservice.model;
+package com.banking.transactionservice.enums;
 
 
 public enum TransactionStatus {

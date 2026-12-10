@@ -1,6 +1,6 @@
 package com.banking.transactionservice.controller;
 
-import com.banking.transactionservice.model.TransactionStatus;
+import com.banking.transactionservice.enums.TransactionStatus;
 import com.banking.transactionservice.repository.TransactionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

@@ -6,6 +6,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public record AccountRequestView(Long id, String name, String email, String phone,
-                                 LocalDate dateOfBirth, String address, String aadhaarMasked, String panMasked,
+                                 LocalDate dateOfBirth, String address,
                                  RequestStatus status, LocalDateTime submittedAt, String rejectionReason) {
 }

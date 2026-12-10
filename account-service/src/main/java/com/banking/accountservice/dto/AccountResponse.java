@@ -1,7 +1,7 @@
 package com.banking.accountservice.dto;
 
-import com.banking.accountservice.model.AccountStatus;
-import com.banking.accountservice.model.AccountType;
+import com.banking.accountservice.enums.AccountStatus;
+import com.banking.accountservice.enums.AccountType;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;

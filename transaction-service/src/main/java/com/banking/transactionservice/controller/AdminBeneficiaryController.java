@@ -1,8 +1,7 @@
 package com.banking.transactionservice.controller;
 
-import com.banking.transactionservice.dto.BeneficiaryResponse;
 import com.banking.transactionservice.model.Beneficiary;
-import com.banking.transactionservice.model.BeneficiaryStatus;
+import com.banking.transactionservice.enums.BeneficiaryStatus;
 import com.banking.transactionservice.repository.BeneficiaryRepository;
 import com.banking.transactionservice.service.AuditLogService;
 import lombok.RequiredArgsConstructor;

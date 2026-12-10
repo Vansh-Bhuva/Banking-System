@@ -1,6 +1,6 @@
 package com.banking.accountservice.controller;
 
-import com.banking.accountservice.model.AccountStatus;
+import com.banking.accountservice.enums.AccountStatus;
 import com.banking.accountservice.repository.AccountRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

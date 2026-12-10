@@ -2,7 +2,7 @@ package com.banking.transactionservice.service;
 
 import com.banking.transactionservice.dto.AdminTransactionResponse;
 import com.banking.transactionservice.model.Transaction;
-import com.banking.transactionservice.model.TransactionStatus;
+import com.banking.transactionservice.enums.TransactionStatus;
 import com.banking.transactionservice.repository.TransactionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.banking.transactionservice.client.AccountServiceClient;
 import com.banking.transactionservice.dto.AccountDto;
 import com.banking.transactionservice.dto.CashDepositRequest;
-import com.banking.transactionservice.model.TransactionType;
+import com.banking.transactionservice.enums.TransactionType;
 import org.springframework.kafka.core.KafkaTemplate;
 import java.util.HashMap;
 import java.util.UUID;

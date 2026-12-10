@@ -2,7 +2,7 @@ package com.banking.accountservice.service;
 
 import com.banking.accountservice.dto.AdminAccountResponse;
 import com.banking.accountservice.model.Account;
-import com.banking.accountservice.model.AccountStatus;
+import com.banking.accountservice.enums.AccountStatus;
 import com.banking.accountservice.repository.AccountRepository;
 import com.banking.accountservice.security.BearerToken;
 import lombok.RequiredArgsConstructor;

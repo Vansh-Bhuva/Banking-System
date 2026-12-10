@@ -1,5 +1,7 @@
 package com.banking.accountservice.model;
 
+import com.banking.accountservice.enums.AccountStatus;
+import com.banking.accountservice.enums.AccountType;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

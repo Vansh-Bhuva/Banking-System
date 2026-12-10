@@ -1,5 +1,6 @@
 package com.banking.transactionservice.model;
 
+import com.banking.transactionservice.enums.BeneficiaryStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;

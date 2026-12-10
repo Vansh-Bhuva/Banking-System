@@ -18,8 +18,6 @@ public class AccountRequest {
     @Column(nullable = false) private String phone;
     private LocalDate dateOfBirth;
     @Column(length = 512) private String address;
-    @Column(length = 512) private String aadhaar;   // same handling as User today; encrypt later
-    @Column(length = 512) private String pan;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

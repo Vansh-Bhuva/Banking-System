@@ -1,7 +1,7 @@
 package com.banking.transactionservice.repository;
 
 import com.banking.transactionservice.model.Transaction;
-import com.banking.transactionservice.model.TransactionStatus;
+import com.banking.transactionservice.enums.TransactionStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import org.springframework.data.domain.Page;
@@ -11,9 +11,6 @@ import org.springframework.data.repository.query.Param;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.springframework.data.jpa.repository.Modifying;
-
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
 
 import java.util.List;
 
@@ -37,8 +34,6 @@ public interface TransactionRepository extends JpaRepository<Transaction, String
             Pageable pageable);
 
     long countByStatus(TransactionStatus status);
-
-    List<Transaction> findBySenderAccountNumberOrderByCreatedAtDesc(String accountNumber);
 
     long countByCreatedAtAfter(LocalDateTime start);
 

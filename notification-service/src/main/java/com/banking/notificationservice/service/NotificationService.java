@@ -163,50 +163,6 @@ public class NotificationService {
         }
     }
 
-    /**
-     * Payment completed via Razorpay.
-     */
-    @KafkaListener(topics = "payment.completed")
-    public void consumePaymentCompleted(
-            @Payload Map<String, Object> payload) {
-        try {
-            String accountNumber = (String) payload.get("accountNumber");
-            String amount = payload.get("amount").toString();
-
-            sendAlert(accountNumber, "PAYMENT SUCCESSFUL",
-                    String.format(
-                            "Payment of ₹%s completed. " +
-                                    "Razorpay ID: %s",
-                            amount, payload.get("razorpayPaymentId")));
-
-        } catch (Exception e) {
-            log.error("Error sending payment notification: {}",
-                    e.getMessage());
-        }
-    }
-
-    /**
-     * Payment failed via Razorpay.
-     */
-    @KafkaListener(topics = "payment.failed")
-    public void consumePaymentFailed(
-            @Payload Map<String, Object> payload) {
-        try {
-            String accountNumber = (String) payload.get("accountNumber");
-            String amount = payload.get("amount").toString();
-
-            sendAlert(accountNumber, "❌ PAYMENT FAILED",
-                    String.format(
-                            "Your payment of ₹%s could not be processed. " +
-                                    "Please try again or contact support.",
-                            amount));
-
-        } catch (Exception e) {
-            log.error("Error sending payment failure notification: {}",
-                    e.getMessage());
-        }
-    }
-
     @KafkaListener(topics = "account.deposit.completed")
     public void consumeCashDeposit(@Payload Map<String, Object> payload) {
         try {

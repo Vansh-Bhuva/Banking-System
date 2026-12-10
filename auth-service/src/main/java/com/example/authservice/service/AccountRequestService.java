@@ -124,10 +124,12 @@ public class AccountRequestService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                mailService.send(email, "After you change it, complete your KYC (Aadhaar, PAN and documents) to open an account.",
+                mailService.send(email, "Your bank account request is approved",
                         "Hello " + name + ",\n\nYour request was approved.\n\n"
                                 + "Login email: " + email + "\nTemporary password: " + tempPassword + "\n\n"
-                                + "It expires in 24 hours, and you must change it at first login.");
+                                + "It expires in 24 hours, and you must change it at first login.\n"
+                                + "After you change it, complete your KYC (Aadhaar, PAN and documents) "
+                                + "to open an account.");
             }
         });
     }
@@ -161,11 +163,8 @@ public class AccountRequestService {
     }
 
     private AccountRequestView view(AccountRequest r) {
-        String a = r.getAadhaar(), p = r.getPan();
         return new AccountRequestView(r.getId(), r.getName(), r.getEmail(), r.getPhone(),
                 r.getDateOfBirth(), r.getAddress(),
-                a == null ? null : "XXXXXXXX" + a.substring(a.length() - 4),
-                p == null ? null : "XXXXX" + p.substring(5, 9) + "X",
                 r.getStatus(), r.getSubmittedAt(), r.getRejectionReason());
     }
 

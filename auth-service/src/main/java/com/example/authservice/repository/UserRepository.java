@@ -17,8 +17,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Page<User> findByNameContainingIgnoreCaseOrEmailContainingIgnoreCase(
             String name, String email, Pageable pageable);
 
-    Page<User> findByKycStatus(KycStatus status, Pageable pageable);
-
     long countByKycStatus(KycStatus status);
 
     long countByBlocked(Boolean blocked);
@@ -27,8 +25,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     long countByKycStatusAndKycSubmittedAtIsNotNull(KycStatus status);
 
-    boolean existsByAadhaarEncrypted(String aadhaar);
-    boolean existsByPanEncrypted(String pan);
     boolean existsByAadhaarEncryptedAndIdNot(String aadhaar, Long id);
     boolean existsByPanEncryptedAndIdNot(String pan, Long id);
 }

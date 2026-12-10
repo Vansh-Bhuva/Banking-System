@@ -1,4 +1,3 @@
-// dto/PasswordResetRequest.java
 package com.example.authservice.dto;
 
 import jakarta.validation.constraints.Email;
@@ -9,7 +8,7 @@ import lombok.Data;
 @Data
 public class PasswordResetRequest {
     @Email
-    private String email;            // present -> forgot-password flow
+    private String email;
 
     @NotBlank
     @Pattern(regexp = "\\d{6}", message = "OTP must be 6 digits")

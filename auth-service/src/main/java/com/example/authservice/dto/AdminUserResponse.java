@@ -3,7 +3,6 @@ package com.example.authservice.dto;
 import com.example.authservice.enums.KycStatus;
 import com.example.authservice.enums.Role;
 import lombok.Data;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data

@@ -1,7 +1,6 @@
 package com.example.authservice.controller;
 
 import com.example.authservice.dto.*;
-import com.example.authservice.enums.KycStatus;
 import com.example.authservice.repository.UserRepository;
 import com.example.authservice.security.JwtService;
 import com.example.authservice.service.AuthService;
@@ -9,14 +8,11 @@ import com.example.authservice.service.KycService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -90,18 +86,6 @@ public class AuthController {
         kycService.submit(currentUserId(), aadhaar, pan, idProof, panCard, selfie);
         return ResponseEntity.ok(Map.of(
                 "message", "KYC submitted. It is usually reviewed within one working day."));
-    }
-
-    @GetMapping("/users/{userId}/kyc")
-    public ResponseEntity<?> getKyc(@PathVariable Long userId) {
-        var user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        return ResponseEntity.ok(Map.of(
-                "userId", user.getId(),
-                "kycStatus", user.getKycStatus().name(),
-                "submittedAt", String.valueOf(user.getKycSubmittedAt()),
-                "verifiedAt", String.valueOf(user.getKycVerifiedAt())
-        ));
     }
 
     @PostMapping("/internal/service-token")

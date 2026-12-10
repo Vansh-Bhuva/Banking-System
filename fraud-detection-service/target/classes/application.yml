@@ -52,9 +52,6 @@ account:
   service:
     url: http://localhost:8081
 
-jwt:
-  secret: ${JWT_SECRET}
-
 # Fraud Detection Rules
 fraud:
   max-transactions-per-minute: 1

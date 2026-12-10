@@ -1,4 +1,3 @@
-// dto/PasswordOtpRequest.java
 package com.example.authservice.dto;
 
 import jakarta.validation.constraints.Email;

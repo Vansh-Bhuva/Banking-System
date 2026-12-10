@@ -4,8 +4,8 @@ import com.banking.accountservice.client.AuthServiceClient;
 import com.banking.accountservice.dto.AccountResponse;
 import com.banking.accountservice.dto.CreateAccountRequest;
 import com.banking.accountservice.model.Account;
-import com.banking.accountservice.model.AccountStatus;
-import com.banking.accountservice.model.AccountType;
+import com.banking.accountservice.enums.AccountStatus;
+import com.banking.accountservice.enums.AccountType;
 import com.banking.accountservice.repository.AccountRepository;
 import com.banking.accountservice.security.BearerToken;
 import lombok.RequiredArgsConstructor;
@@ -36,10 +36,6 @@ public class AccountService {
 
         Long userId = (Long) SecurityContextHolder
                 .getContext().getAuthentication().getPrincipal();
-
-        if (request.getAccountType() == AccountType.FIXED_DEPOSIT) {
-            throw new IllegalArgumentException("Fixed deposits cannot be opened as a regular account");
-        }
 
         // One account of each type per customer
         if (accountRepository.existsByUserIdAndAccountType(userId, request.getAccountType())) {

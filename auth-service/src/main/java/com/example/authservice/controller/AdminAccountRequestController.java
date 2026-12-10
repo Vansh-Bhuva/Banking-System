@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
-// controller/AdminAccountRequestController.java
 @RestController
 @RequestMapping("/api/v1/admin/account-requests")
 @RequiredArgsConstructor
